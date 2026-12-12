@@ -239,6 +239,7 @@ nav.tabs button{padding:13px 16px;font-size:16px}
       <span class="ver-top" id="verTop"></span>
       <div class="spacer"></div>
       <div class="who"><span id="whoName"></span><span class="role" id="whoRole"></span>
+        <label class="checks" style="font-size:13px;align-items:center;margin-right:6px" title="อำพรางชื่อผู้ป่วยในทุกหน้า (เปิดไว้เป็นค่าเริ่มต้นทุกครั้งที่เข้าแอป)"><input type="checkbox" id="gMask" checked> อำพรางชื่อ</label>
         <button class="btn sm ghost" id="btnReload" title="โหลดข้อมูลล่าสุด">รีเฟรช</button>
         <button class="btn sm ghost" id="logout">ออกจากระบบ</button></div>
     </div>
@@ -251,7 +252,7 @@ nav.tabs button{padding:13px 16px;font-size:16px}
 
 <script>
 /* ================= ตั้งค่า ================= */
-const APP_VER='v1.7.2 (12 ธ.ค. 69)';   // ต้องตรงกับ APP_VERSION ใน Code.gs
+const APP_VER='v1.7.3 (12 ธ.ค. 69)';   // หน้าเว็บอย่างเดียว · Code.gs ยังเป็น v1.7.2
 /* ⚙️ URL ของ web app (ลงท้าย /exec) จาก Deploy > Manage deployments — ใช้เมื่อวางไฟล์นี้บน GitHub Pages / server ของ IT */
 const API_URL='https://script.google.com/macros/s/AKfycby2_hPbqyssdcwjrE5pC7PXCCU7PO-uny0CsZiRq_1RYRxnwJvui-gBsKwO6fr1LBZlxQ/exec';
 const VIA_GAS=typeof google!=='undefined'&&!!(google.script&&google.script.run);
@@ -306,12 +307,13 @@ const myPt=p=>p.nurse===D.user.code;
 const WN=u=>(u&&(u.wname||u.name))||'';
 const staffList=()=>(D.users||[]).filter(u=>u.role!=='admin'||u.code===D.user.code).map(WN);
 function maskName(n){const parts=String(n||'').replace(/^(นาย|นางสาว|นาง|ด\.ช\.|ด\.ญ\.)\s*/,'').split(/\s+/).filter(Boolean);return parts.map(x=>x.slice(0,1)+'•••').join(' ')}
+const nmD=p=>state.mask?maskName(p.name):p.name;
 const maskHN=h=>String(h||'').slice(0,2)+'•••'+String(h||'').slice(-2);
 const ageOf=dob=>okDate(dob)?Math.floor(diffDays(dob,D.today)/365.25):'';
 
 /* ================= state ================= */
 const D={smiv:[],patients:[],appts:[],wl:[],users:[],settings:{},today:'',user:null,token:null,P:{}};
-const state={evT:'all',evM:'all',evP:'all',smivN:'all',smivF:'all',smivT:'all',mine:true,regN:'mine',regC:'all',view:'plan',fy:0,month:'all',ch:'all',day:'',q:'',fuPcu:'all',regQ:'',regF:'all',regLimit:50,rep:{type:'miss',fy:0,month:'all',mask:true,ch:'all',day:'',pcu:'all',staff:'all',pt:'all'}};
+const state={mask:true,evT:'all',evM:'all',evP:'all',smivN:'all',smivF:'all',smivT:'all',mine:true,regN:'mine',regC:'all',view:'plan',fy:0,month:'all',ch:'all',day:'',q:'',fuPcu:'all',regQ:'',regF:'all',regLimit:50,rep:{type:'miss',fy:0,month:'all',mask:true,ch:'all',day:'',pcu:'all',staff:'all',pt:'all'}};
 let S={teleDays:[1,2,4],cycle:90,retry:14,grace:7,lostDays:90,holidays:[]},PCUS=[];
 
 function applySettings(){
@@ -411,6 +413,7 @@ async function boot(){
 function doLogout(silent){if(!silent)call('logout',D.token).catch(()=>{});D.token=null;ss('ml_tk',null);$('#app').hidden=true;$('#login').hidden=false;lgStep(1);closeM()}
 $('#logout').onclick=()=>doLogout();
 $('#btnReload').onclick=()=>boot();
+$('#gMask').onchange=e=>{state.mask=e.target.checked;render();};
 
 /* ================= derived ================= */
 const done=a=>a.status==='มา'||a.status==='ขาด';
@@ -472,11 +475,11 @@ function vPlan(){
     </tbody></table></div></section>
   <section class="panel"><h3>เลยนัด ยังไม่บันทึกผล (${od.length} ราย)</h3><p class="sub">กดบันทึกผลให้ครบก่อนครบ ${S.grace} วัน ไม่เช่นนั้นระบบจะเปลี่ยนเป็นขาดนัดเอง</p>
     <div class="tw"><table><thead><tr><th>ผู้ป่วย</th><th>HN</th><th>ประเภท</th><th>วันนัด</th><th class="num">เลยมา (วัน)</th><th class="num">เหลือ (วัน)</th><th></th></tr></thead><tbody>
-    ${od.slice(0,40).map(a=>{const p=P(a.hn),d=diffDays(a.date,t),left=S.grace-graceElapsed(a.date);return `<tr><td><button type="button" class="pv" data-pv="${esc(p.hn)}">${esc(p.name)}</button></td><td class="mono">${esc(p.hn)}</td><td>${ptHtml(p)}</td><td>${thDate(a.date)}</td><td class="num">${d}</td><td class="num" style="font-weight:600;color:${left<=2?'var(--bad)':'var(--warn)'}">${left}</td><td><button class="btn sm primary" data-od="${esc(a.aid)}">บันทึกผล</button></td></tr>`}).join('')||'<tr><td colspan="7" class="muted">ไม่มี</td></tr>'}
+    ${od.slice(0,40).map(a=>{const p=P(a.hn),d=diffDays(a.date,t),left=S.grace-graceElapsed(a.date);return `<tr><td><button type="button" class="pv" data-pv="${esc(p.hn)}">${esc(nmD(p))}</button></td><td class="mono">${esc(p.hn)}</td><td>${ptHtml(p)}</td><td>${thDate(a.date)}</td><td class="num">${d}</td><td class="num" style="font-weight:600;color:${left<=2?'var(--bad)':'var(--warn)'}">${left}</td><td><button class="btn sm primary" data-od="${esc(a.aid)}">บันทึกผล</button></td></tr>`}).join('')||'<tr><td colspan="7" class="muted">ไม่มี</td></tr>'}
     </tbody></table></div>${od.length>40?`<p class="muted">แสดง 40 รายแรก (เรียงตามเลยนัดนานที่สุด)</p>`:''}</section>
   <section class="panel"><h3>ผู้ป่วยที่ไม่มีนัดค้างอยู่ (${noAp.length} ราย)</h3><p class="sub">ยังไม่ได้ปิดเคส แต่ไม่มีนัดล่วงหน้า — สร้างนัดหรือปิดเคสเพื่อไม่ให้หลุดระบบ</p>
     <div class="tw"><table><thead><tr><th>ผู้ป่วย</th><th>HN</th><th>ประเภท</th><th>พยาบาล</th><th>มารับบริการล่าสุด</th><th></th></tr></thead><tbody>
-    ${noAp.slice(0,40).map(p=>{const l=ld[p.hn];return `<tr><td><button type="button" class="pv" data-pv="${esc(p.hn)}">${esc(p.name)}</button></td><td class="mono">${esc(p.hn)}</td><td>${ptHtml(p)}</td><td>${esc(nurseName(p.nurse))||'–'}</td><td>${l?thDate(l.date):'<span class="muted">ไม่เคยมา</span>'}</td><td><button class="btn sm primary" data-na="${esc(p.hn)}">สร้างนัด</button></td></tr>`}).join('')||'<tr><td colspan="6" class="muted">ไม่มี</td></tr>'}
+    ${noAp.slice(0,40).map(p=>{const l=ld[p.hn];return `<tr><td><button type="button" class="pv" data-pv="${esc(p.hn)}">${esc(nmD(p))}</button></td><td class="mono">${esc(p.hn)}</td><td>${ptHtml(p)}</td><td>${esc(nurseName(p.nurse))||'–'}</td><td>${l?thDate(l.date):'<span class="muted">ไม่เคยมา</span>'}</td><td><button class="btn sm primary" data-na="${esc(p.hn)}">สร้างนัด</button></td></tr>`}).join('')||'<tr><td colspan="6" class="muted">ไม่มี</td></tr>'}
     </tbody></table></div>${noAp.length>40?`<p class="muted">แสดง 40 รายแรก</p>`:''}</section>`;
   if($('#pm1')){$('#pm1').onchange=()=>{state.mine=true;vPlan()};$('#pm0').onchange=()=>{state.mine=false;vPlan()}}
   document.querySelectorAll('[data-od]').forEach(b=>b.onclick=()=>{const a=D.appts.find(x=>x.aid===b.dataset.od);if(a)openVisit(a)});
@@ -635,7 +638,7 @@ function wlDayHtml(day){
   if(state.mine)l=l.filter(w=>String(w.staff).split(/\s*,\s*/).includes(WN(D.user)));
   return `<section class="panel"><h3>Workload วันนี้${state.mine?' ของฉัน':''} (${l.length} รายการ)</h3><p class="sub">รายการจากปุ่ม มา / รายละเอียด จะลงให้อัตโนมัติ · งานนอกนัด (Ward, ER, โทรศัพท์, ญาติ) กด “+ บันทึกงานอื่น”</p>
   <div class="tw"><table><thead><tr><th>ผู้ป่วย</th><th>จุดให้บริการ</th><th>คลินิก</th><th>ประเมิน</th><th>คำปรึกษา</th><th>ระยะเวลา</th><th>เจ้าหน้าที่</th><th></th></tr></thead><tbody>
-  ${l.map(w=>{const p=P(w.hn);return `<tr><td>${esc(p.name)}<div class="muted mono" style="font-size:11.5px">${esc(w.hn)}</div></td><td>${esc(w.point)}</td><td>${esc(w.clinic)}</td><td>${esc(w.assess)}</td><td>${esc(w.counsel)}</td><td>${esc(w.duration)}</td><td>${esc(w.staff)}</td>
+  ${l.map(w=>{const p=P(w.hn);return `<tr><td>${esc(nmD(p))}<div class="muted mono" style="font-size:11.5px">${esc(w.hn)}</div></td><td>${esc(w.point)}</td><td>${esc(w.clinic)}</td><td>${esc(w.assess)}</td><td>${esc(w.counsel)}</td><td>${esc(w.duration)}</td><td>${esc(w.staff)}</td>
     <td style="white-space:nowrap"><button class="btn sm ghost" data-wle="${esc(w.wid)}">แก้ไข</button>${w.aid?'':`<button class="btn sm ghost" data-wld="${esc(w.wid)}" style="color:var(--bad)">ลบ</button>`}</td></tr>`}).join('')||'<tr><td colspan="8" class="muted">ยังไม่มีรายการ</td></tr>'}
   </tbody></table></div></section>`;
 }
@@ -645,7 +648,7 @@ function wlModal(w,presetHn,preset){
   const edit=!!w;let hn=w?w.hn:(presetHn||'');
   const body=()=>{const p=hn?P(hn):null;const base=w||(preset&&p?preset:(p?wlDefault(p,'opd',state.day):wlDefault({hn:'',g:'P'},'opd',state.day)));if(!w&&!preset)base.point='Ward';
     return `<h3>${edit?'แก้ไข Workload':'บันทึกงานอื่น (ไม่ผูกนัด)'}</h3>
-    ${p?`<div class="row pend" style="padding:8px 12px"><div class="who2"><span class="nm">${esc(p.name)}</span><span class="meta"><span class="mono">HN ${esc(p.hn)}</span><span>${esc(p.icd||p.dx)}</span><span>${esc(nurseName(p.nurse)||'')}</span></span></div>${edit?'':'<div class="act"><button class="btn sm ghost" id="wChg">เปลี่ยนผู้ป่วย</button></div>'}</div>`
+    ${p?`<div class="row pend" style="padding:8px 12px"><div class="who2"><span class="nm">${esc(nmD(p))}</span><span class="meta"><span class="mono">HN ${esc(p.hn)}</span><span>${esc(p.icd||p.dx)}</span><span>${esc(nurseName(p.nurse)||'')}</span></span></div>${edit?'':'<div class="act"><button class="btn sm ghost" id="wChg">เปลี่ยนผู้ป่วย</button></div>'}</div>`
       :`<input type="text" id="wq" placeholder="ค้นหา HN หรือชื่อ อย่างน้อย 2 ตัวอักษร"><div id="wres" class="rows" style="max-height:34vh;overflow:auto"></div><button class="btn sm" id="wNew">+ ลงทะเบียนผู้ป่วยใหม่</button>`}
     <label class="fl"><span>วันที่</span><input type="date" id="wDate" value="${esc(w?w.date:(preset?preset.date:state.day))}"></label>
     ${wlFields(base)}
@@ -655,7 +658,7 @@ function wlModal(w,presetHn,preset){
     if($('#wNew'))$('#wNew').onclick=()=>openPatientForm(null);
     if($('#wq')){$('#wq').focus();$('#wq').oninput=()=>{const q=$('#wq').value.trim();if(q.length<2){$('#wres').innerHTML='';return}
       const l=D.patients.filter(p=>p.hn.includes(q)||(p.name||'').includes(q)).slice(0,15);
-      $('#wres').innerHTML=l.map(p=>`<div class="row pend" style="padding:6px 10px"><div class="who2"><span class="nm" style="font-size:14px">${esc(p.name)}</span><span class="meta"><span class="mono">HN ${esc(p.hn)}</span><span>${esc(ptype(p))}</span></span></div><div class="act"><button class="btn sm primary" data-pk="${esc(p.hn)}">เลือก</button></div></div>`).join('')||'<p class="muted">ไม่พบ — ลงทะเบียนผู้ป่วยใหม่ก่อน</p>';
+      $('#wres').innerHTML=l.map(p=>`<div class="row pend" style="padding:6px 10px"><div class="who2"><span class="nm" style="font-size:14px">${esc(nmD(p))}</span><span class="meta"><span class="mono">HN ${esc(p.hn)}</span><span>${esc(ptype(p))}</span></span></div><div class="act"><button class="btn sm primary" data-pk="${esc(p.hn)}">เลือก</button></div></div>`).join('')||'<p class="muted">ไม่พบ — ลงทะเบียนผู้ป่วยใหม่ก่อน</p>';
       document.querySelectorAll('[data-pk]').forEach(b=>b.onclick=()=>{hn=b.dataset.pk;draw()})}}
     $('#mSave').onclick=async()=>{const o=Object.assign(wlRead(),{hn,date:$('#wDate').value});if(w){o.wid=w.wid;if(w.aid)o.aid=w.aid}
       if(!okDate(o.date)){toast('กรุณาเลือกวันที่');return}if(!o.staff){toast('เลือกเจ้าหน้าที่อย่างน้อย 1 คน');return}
@@ -673,7 +676,7 @@ function rowHtml(a){
   if(done(a)){const nx=D.appts.find(x=>x.aid===a.nextAid);act=`<span class="pill ${a.status==='มา'?'ok':'bad'}">${a.status==='มา'?(a.rel==='TRUE'?'✓ ญาติรับแทน':'✓ มา'):'✕ ขาด'}</span><span class="muted" style="font-size:12.5px">${noNx(a)?esc(a.fu):'นัดต่อ '+thDate(nx?nx.date:a.next)}</span><button class="btn sm ghost" data-rec="detail" data-id="${a.aid}">แก้ไข</button>`}
   else if(a.date>D.today)act=`<span class="pill wait">นัดล่วงหน้า</span><button class="btn sm ghost" data-rec="detail" data-id="${a.aid}">เลื่อนนัด</button>`;
   else act=`<button class="btn ok" data-rec="มา" data-id="${a.aid}">มา</button><button class="btn bad" data-rec="ขาด" data-id="${a.aid}">ขาด</button><button class="btn sm" data-rec="detail" data-id="${a.aid}">รายละเอียด</button>`;
-  return `<div class="row ${cls}"><div class="who2"><span class="nm"><button type="button" class="pv" data-pv="${esc(p.hn)}">${esc(p.name)}</button> <span class="chip ${p.g}">${GRP[p.g]||''}</span>${isSmiv(p)?' <span class="pill bad" style="font-size:11px;padding:1px 8px">SMIV</span>':''}${ptype(p)==='จิตเวชเด็ก'?' <span class="chip S">จิตเวชเด็ก</span>':''}${p.remark?` <span class="chip">${esc(p.remark)}</span>`:''}</span>
+  return `<div class="row ${cls}"><div class="who2"><span class="nm"><button type="button" class="pv" data-pv="${esc(p.hn)}">${esc(nmD(p))}</button> <span class="chip ${p.g}">${GRP[p.g]||''}</span>${isSmiv(p)?' <span class="pill bad" style="font-size:11px;padding:1px 8px">SMIV</span>':''}${ptype(p)==='จิตเวชเด็ก'?' <span class="chip S">จิตเวชเด็ก</span>':''}${p.remark?` <span class="chip">${esc(p.remark)}</span>`:''}</span>
     <span class="meta"><span class="mono">HN ${esc(p.hn)}</span>${ageOf(p.dob)!==''?`<span>${ageOf(p.dob)} ปี</span>`:''}<span>${esc(p.icd||p.dx)}</span><span>📍 ${atPcu(a.ch)?esc(CHS[a.ch]+' · '+(p.pcu||'').replace('รพ.สต.','')):esc(CH[a.ch]||a.ch)}</span><span>☎ ${esc(p.phone||'-')}</span><span>${esc(p.right||'')}</span>${!state.mine&&p.nurse?`<span>👤 ${esc(nurseName(p.nurse))}</span>`:''}
     ${prev?`<span>ครั้งก่อน ${thDate(prev.date)}${prev.q9?' · 9Q='+esc(prev.q9):''}${prev.risk==='มี'?' · <b style="color:var(--bad)">SMI-V</b>':''}</span>`:''}</span></div>
     <div class="act">${act}</div></div>`;
@@ -766,7 +769,7 @@ function pickPatientForWalkin(){
   $('#wq').focus();
   $('#wq').oninput=()=>{const q=$('#wq').value.trim();if(q.length<2){$('#wres').innerHTML='';return}
     const l=D.patients.filter(p=>p.hn.includes(q)||(p.name||'').includes(q)).slice(0,20);
-    $('#wres').innerHTML=l.map(p=>`<div class="row pend"><div class="who2"><span class="nm">${esc(p.name)}</span><span class="meta"><span class="mono">HN ${esc(p.hn)}</span><span>${esc(p.pcu)}</span></span></div><div class="act"><button class="btn sm primary" data-w="${esc(p.hn)}">เพิ่มนัดวันที่เลือก</button></div></div>`).join('')||'<p class="muted">ไม่พบ</p>';
+    $('#wres').innerHTML=l.map(p=>`<div class="row pend"><div class="who2"><span class="nm">${esc(nmD(p))}</span><span class="meta"><span class="mono">HN ${esc(p.hn)}</span><span>${esc(p.pcu)}</span></span></div><div class="act"><button class="btn sm primary" data-w="${esc(p.hn)}">เพิ่มนัดวันที่เลือก</button></div></div>`).join('')||'<p class="muted">ไม่พบ</p>';
     document.querySelectorAll('[data-w]').forEach(b=>b.onclick=async()=>{b.disabled=true;
       try{const r=await api('newAppointment',{hn:b.dataset.w,date:state.day,ch:'tele'});upsertAppt(r.appt);closeM();toast('เพิ่มในรายการวันที่ '+thDate(state.day));vToday()}catch(e){b.disabled=false;fail(e)}});
   };
@@ -784,7 +787,7 @@ function vFu(){
   <div class="note">กด <b>บันทึกติดตาม</b> เพื่อลงผลการติดตาม (ได้/ไม่ได้) และวิธีติดตาม — เก็บเป็นประวัติของผู้ป่วยและลง Workload ได้ในครั้งเดียว</div>
   <section class="panel"><div class="tw"><table><thead><tr><th>ผู้ป่วย</th><th>HN</th><th>ประเภท</th><th>รพ.สต. ฐาน</th><th>โทร</th><th>ขาดนัดวันที่</th><th class="num">วัน</th><th>ติดตามล่าสุด</th><th></th></tr></thead><tbody>
   ${l.map(a=>{const p=P(a.hn),d=days(a),c=d>S.lostDays?'var(--bad)':d>30?'var(--warn)':'var(--accent)';const fl=vlOf(a.hn).find(v=>v.type==='ติดตาม'&&v.date>=a.date);
-    return `<tr><td><span class="sev" style="background:${c}"></span><button type="button" class="pv" data-pv="${esc(p.hn)}">${esc(p.name)}</button></td><td class="mono">${esc(p.hn)}</td><td>${ptHtml(p)}</td><td>${esc(p.pcu)}</td><td class="mono">${esc(p.phone||'-')}${p.caregiver?`<div class="muted" style="font-size:11.5px;font-family:var(--f-ui)">${esc(p.caregiver)}</div>`:''}</td><td>${thDate(a.date)}</td><td class="num" style="font-weight:600;color:${c}">${d}</td>
+    return `<tr><td><span class="sev" style="background:${c}"></span><button type="button" class="pv" data-pv="${esc(p.hn)}">${esc(nmD(p))}</button></td><td class="mono">${esc(p.hn)}</td><td>${ptHtml(p)}</td><td>${esc(p.pcu)}</td><td class="mono">${esc(p.phone||'-')}${p.caregiver?`<div class="muted" style="font-size:11.5px;font-family:var(--f-ui)">${esc(p.caregiver)}</div>`:''}</td><td>${thDate(a.date)}</td><td class="num" style="font-weight:600;color:${c}">${d}</td>
     <td style="font-size:12.5px">${fl?`<span class="pill ${fl.result==='ติดตามไม่ได้'?'bad':'ok'}">${fl.result==='ติดตามไม่ได้'?'ไม่ได้':'ได้'}</span> ${thDate(fl.date)}<div class="muted" style="font-size:11.5px">${esc(fl.method||'')}${fl.reason?' · '+esc(fl.reason):''}</div>`:`<span class="muted">${esc(a.fu||'รอติดตาม')}</span>`}</td>
     <td style="white-space:nowrap"><button class="btn sm" data-fl="${a.aid}">บันทึกติดตาม</button><button class="btn sm primary" data-re="${a.aid}">นัดใหม่</button></td></tr>`}).join('')||'<tr><td colspan="9" class="muted">ไม่มีผู้ขาดนัดค้างติดตาม</td></tr>'}
   </tbody></table></div></section>`;
@@ -884,7 +887,7 @@ function vSmiv(){
     <div class="kpi ok"><span class="l">ได้รับบริการ/ติดตามได้ เดือนนี้</span><span class="v">${k.m}</span><span class="s">ราย</span></div>
   </div>
   <section class="panel"><div class="tw"><table><thead><tr><th>ผู้ป่วย</th><th>ประเภท</th><th>พยาบาล</th><th>โทร</th><th>สถานะล่าสุด</th><th>ติดตาม</th><th class="num">ห่าง (วัน)</th><th>นัดถัดไป</th><th></th></tr></thead><tbody>
-  ${l.map(x=>{const p=x.p;const lg=x.logs[0];return `<tr><td><span class="sev" style="background:${color(x)}"></span><button type="button" class="pv" data-pv="${esc(p.hn)}">${esc(p.name)}</button><div class="muted mono" style="font-size:11.5px">${esc(p.hn)}${p.icd?' · '+esc(p.icd):''}</div></td>
+  ${l.map(x=>{const p=x.p;const lg=x.logs[0];return `<tr><td><span class="sev" style="background:${color(x)}"></span><button type="button" class="pv" data-pv="${esc(p.hn)}">${esc(nmD(p))}</button><div class="muted mono" style="font-size:11.5px">${esc(p.hn)}${p.icd?' · '+esc(p.icd):''}</div></td>
     <td style="font-size:12.5px">${esc(p.smivType||'–')}</td><td style="font-size:12.5px">${esc(nurseName(p.nurse))||'–'}</td>
     <td class="mono" style="font-size:12.5px">${esc(p.phone||'-')}${p.caregiver?`<div class="muted" style="font-size:11px;font-family:var(--f-ui)">${esc(p.caregiver)}</div>`:''}</td>
     <td style="font-size:12.5px;max-width:260px">${lg?`<b>${thDate(lg.date)}</b> ${esc(logText(lg))}`:`<span class="muted">${esc(x.st)}</span>`}</td>
@@ -895,7 +898,7 @@ function vSmiv(){
   </tbody></table></div></section>
   ${cand.length?`<section class="panel"><h3>ผู้ป่วยที่อาจเข้ากลุ่ม SMIV (${cand.length} ราย)</h3><p class="sub">มีการบันทึก SMI-V = มี หรือ Workload คลินิก SMIV แต่ในทะเบียนยังไม่ได้จัดเป็น SMIV</p>
     <div class="tw"><table><thead><tr><th>ผู้ป่วย</th><th>HN</th><th>ประเภทปัจจุบัน</th><th>พยาบาล</th><th></th></tr></thead><tbody>
-    ${cand.map(p=>`<tr><td>${esc(p.name)}</td><td class="mono">${esc(p.hn)}</td><td>${esc(ptype(p))}</td><td>${esc(nurseName(p.nurse))}</td><td><button class="btn sm primary" data-smk="${esc(p.hn)}">จัดเป็น SMIV</button></td></tr>`).join('')}
+    ${cand.map(p=>`<tr><td>${esc(nmD(p))}</td><td class="mono">${esc(p.hn)}</td><td>${esc(ptype(p))}</td><td>${esc(nurseName(p.nurse))}</td><td><button class="btn sm primary" data-smk="${esc(p.hn)}">จัดเป็น SMIV</button></td></tr>`).join('')}
     </tbody></table></div></section>`:''}`;
   $('#sF').value=state.smivF;
   if($('#sN'))$('#sN').onchange=e=>{state.smivN=e.target.value;vSmiv()};
@@ -1010,7 +1013,7 @@ function vReg(){
     ${evFilterHtml()}
     <input type="text" id="rq" placeholder="ค้นหา HN / ชื่อ / รพ.สต. / ICD-10" value="${esc(q)}" style="width:min(260px,100%)"><button class="btn primary sm" id="addP">+ ลงทะเบียนผู้ป่วยใหม่</button></div>
   <section class="panel"><div class="tw"><table><thead><tr><th>HN</th><th>ชื่อ-สกุล</th><th>ประเภท / Dx</th><th>พยาบาล</th><th>รพ.สต. ฐาน</th><th>มาล่าสุด</th><th>นัดถัดไป</th><th>บันทึกล่าสุด</th><th>สถานะ</th><th></th></tr></thead><tbody>
-  ${l.slice(0,state.regLimit).map(p=>`<tr><td class="mono">${esc(p.hn)}</td><td><button type="button" class="pv" data-pv="${esc(p.hn)}">${esc(p.name)}</button></td><td>${ptHtml(p)} <span class="muted" style="font-size:12px">${esc(p.icd)}</span></td><td>${esc(nurseName(p.nurse))}</td><td>${esc(p.pcu)||'<span class="muted">–</span>'}</td><td>${thDate(lastOf[p.hn])}</td><td>${thDate(nextOf[p.hn])}</td><td style="font-size:12.5px;max-width:200px">${(()=>{const v=vlOf(p.hn)[0];return v?`<b>${thDate(v.date)}</b> ${esc(logText(v))}`:'<span class="muted">–</span>'})()}</td><td><span class="pill ${stc(p._st)}">${p._st}</span></td>
+  ${l.slice(0,state.regLimit).map(p=>`<tr><td class="mono">${esc(p.hn)}</td><td><button type="button" class="pv" data-pv="${esc(p.hn)}">${esc(nmD(p))}</button></td><td>${ptHtml(p)} <span class="muted" style="font-size:12px">${esc(p.icd)}</span></td><td>${esc(nurseName(p.nurse))}</td><td>${esc(p.pcu)||'<span class="muted">–</span>'}</td><td>${thDate(lastOf[p.hn])}</td><td>${thDate(nextOf[p.hn])}</td><td style="font-size:12.5px;max-width:200px">${(()=>{const v=vlOf(p.hn)[0];return v?`<b>${thDate(v.date)}</b> ${esc(logText(v))}`:'<span class="muted">–</span>'})()}</td><td><span class="pill ${stc(p._st)}">${p._st}</span></td>
     <td style="white-space:nowrap"><button class="btn sm ghost" data-ev="${esc(p.hn)}">+ บันทึก</button><button class="btn sm ghost" data-ed="${esc(p.hn)}">แก้ไข</button>${!nextOf[p.hn]&&!CLOSED.includes(p.status)?`<button class="btn sm" data-ap="${esc(p.hn)}">นัด</button>`:''}</td></tr>`).join('')}
   </tbody></table></div>${l.length>state.regLimit?`<div style="text-align:center;margin-top:10px"><button class="btn sm" id="more">แสดงเพิ่ม (${l.length-state.regLimit})</button></div>`:''}</section>`;
   const r=$('#rq');r.oninput=()=>{state.regQ=r.value;state.regLimit=50;const pos=r.selectionStart;vReg();const n=$('#rq');n.focus();n.setSelectionRange(pos,pos)};
