@@ -190,6 +190,21 @@ details.wlbox summary{cursor:pointer;font-weight:600;color:var(--accent)}
 .linkbox{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:14px}
 .linkbox a{color:var(--accent);font-weight:600}
 @media print{body{background:#fff}.paper-wrap{overflow:visible}.paper{width:auto;min-height:0;padding:0}.note,#toast{display:none!important}}
+
+/* v1.6.3: ตัวอักษรและปุ่มใหญ่ขึ้น สำหรับผู้ใช้สูงอายุ / มือถือ */
+body{font-size:17px}
+table{font-size:15.5px}
+th{font-size:13.5px}
+td{padding:11px 10px}
+.btn{padding:11px 18px;min-height:44px;font-size:16px}
+.btn.sm{padding:9px 14px;min-height:40px;font-size:15px}
+input[type=text],input[type=email],input[type=password],input[type=date],input[type=number],select,textarea{padding:11px 12px;font-size:16px;min-height:44px}
+.seg label{padding:10px 16px;font-size:15.5px}
+.chip{font-size:13px}.pill{font-size:14px}
+.row .nm{font-size:17.5px}.row .meta{font-size:14px}
+.kpi .l{font-size:14px}.kpi .s{font-size:13px}
+nav.tabs button{padding:13px 16px;font-size:16px}
+.hint,.note{font-size:14.5px}
 </style>
 </head>
 <body>
@@ -236,7 +251,7 @@ details.wlbox summary{cursor:pointer;font-weight:600;color:var(--accent)}
 
 <script>
 /* ================= ตั้งค่า ================= */
-const APP_VER='v1.6.0 (12 ธ.ค. 69)';   // ต้องตรงกับ APP_VERSION ใน Code.gs
+const APP_VER='v1.7.2 (12 ธ.ค. 69)';   // ต้องตรงกับ APP_VERSION ใน Code.gs
 /* ⚙️ URL ของ web app (ลงท้าย /exec) จาก Deploy > Manage deployments — ใช้เมื่อวางไฟล์นี้บน GitHub Pages / server ของ IT */
 const API_URL='https://script.google.com/macros/s/AKfycby2_hPbqyssdcwjrE5pC7PXCCU7PO-uny0CsZiRq_1RYRxnwJvui-gBsKwO6fr1LBZlxQ/exec';
 const VIA_GAS=typeof google!=='undefined'&&!!(google.script&&google.script.run);
@@ -296,15 +311,18 @@ const ageOf=dob=>okDate(dob)?Math.floor(diffDays(dob,D.today)/365.25):'';
 
 /* ================= state ================= */
 const D={smiv:[],patients:[],appts:[],wl:[],users:[],settings:{},today:'',user:null,token:null,P:{}};
-const state={evT:'all',evM:'all',evP:'all',smivN:'all',smivF:'all',smivT:'all',mine:true,regN:'mine',regC:'all',view:'today',fy:0,month:'all',ch:'all',day:'',q:'',fuPcu:'all',regQ:'',regF:'all',regLimit:50,rep:{type:'miss',fy:0,month:'all',mask:true,ch:'all',day:'',pcu:'all',staff:'all',pt:'all'}};
-let S={teleDays:[1,2,4],cycle:90,retry:14,grace:7,lostDays:90},PCUS=[];
+const state={evT:'all',evM:'all',evP:'all',smivN:'all',smivF:'all',smivT:'all',mine:true,regN:'mine',regC:'all',view:'plan',fy:0,month:'all',ch:'all',day:'',q:'',fuPcu:'all',regQ:'',regF:'all',regLimit:50,rep:{type:'miss',fy:0,month:'all',mask:true,ch:'all',day:'',pcu:'all',staff:'all',pt:'all'}};
+let S={teleDays:[1,2,4],cycle:90,retry:14,grace:7,lostDays:90,holidays:[]},PCUS=[];
 
 function applySettings(){
   const s=D.settings;
-  S={teleDays:String(s.teleDays||'1,2,4').split(',').map(Number).filter(x=>!isNaN(x)),cycle:+s.cycle||90,retry:+s.retry||14,grace:+s.grace||7,lostDays:+s.lostDays||90};
+  S={teleDays:String(s.teleDays||'1,2,4').split(',').map(Number).filter(x=>!isNaN(x)),cycle:+s.cycle||90,retry:+s.retry||14,grace:+s.grace||7,lostDays:+s.lostDays||90,holidays:String(s.holidays||'').split(/[,\s]+/).filter(okDate)};
   PCUS=String(s.pcus||'').split(',').map(x=>x.trim()).filter(Boolean).map(x=>'รพ.สต.'+x);
 }
-function snap(s){let x=s;for(let i=0;i<7;i++){if(S.teleDays.includes(dow(x)))return x;x=addDays(x,1)}return s}
+const isTeleDay=d=>S.teleDays.includes(dow(d))&&!S.holidays.includes(d);
+function snap(s){let x=s;for(let i=0;i<21;i++){if(isTeleDay(x))return x;x=addDays(x,1)}return s}
+/* วันที่ผ่านไปโดยไม่นับวันหยุดพิเศษ — ต้องตรงกับ graceCutoff_ ฝั่ง Code.gs */
+function graceElapsed(date){let n=0;for(let x=date;x<D.today&&n<400;x=addDays(x,1))if(!S.holidays.includes(x))n++;return n}
 function index(){D.P={};D.patients.forEach(p=>D.P[p.hn]=p)}
 const P=hn=>D.P[hn]||{hn,name:'(ไม่พบในทะเบียน)',g:'P',pcu:'',dx:'',right:''};
 function upsertAppt(a){if(!a)return;const i=D.appts.findIndex(x=>x.aid===a.aid);if(i>=0)D.appts[i]=Object.assign(D.appts[i],a);else D.appts.push(a)}
@@ -379,7 +397,7 @@ async function boot(){
     const un=t=>t&&t.k?t.r.map(row=>{const o={};t.k.forEach((k,i)=>o[k]=row[i]);return o}):(t||[]);
     const ap=un(r.appts);ap.forEach(a=>{if(a.date){a.fy=String(fyOf(a.date));a.fym=String(fyMonth(a.date))}});
     const wl=un(r.wl);wl.forEach(w=>{if(w.date){w.fy=String(fyOf(w.date));w.fym=String(fyMonth(w.date))}});
-    Object.assign(D,{smiv:un(r.smiv),patients:un(r.patients),appts:ap,wl,users:r.users||[],settings:r.settings,today:r.today,user:r.user});
+    Object.assign(D,{smiv:un(r.smiv),patients:un(r.patients),appts:ap,wl,users:r.users||[],settings:r.settings,today:r.today,user:r.user,backup:r.backup||null});
     applySettings();index();
     if(r.version){$('#verTop').textContent=r.version;$('#verLogin').textContent='MindLink '+r.version}
     if(!state.day){state.mine=D.patients.some(myPt);state.regN=state.mine?'mine':'all';state.day=D.today;state.fy=fyOf(D.today);state.rep.fy=state.fy;state.rep.day=nextTeleDay(D.today);}
@@ -410,17 +428,60 @@ function fuList(){
   const ld=lastDone(),pend=pendingSet();
   return Object.values(ld).filter(a=>a.status==='ขาด'&&!pend.has(a.hn)&&!CLOSED.includes(P(a.hn).status)).sort((a,b)=>a.date<b.date?-1:1);
 }
-function nextTeleDay(s){let x=addDays(s,1);for(let i=0;i<8&&!S.teleDays.includes(dow(x));i++)x=addDays(x,1);return x}
+function nextTeleDay(s){let x=addDays(s,1);for(let i=0;i<21&&!isTeleDay(x);i++)x=addDays(x,1);return x}
 
 /* ================= tabs ================= */
-const VIEWS=[['dash','Dashboard'],['today','บันทึกนัด'],['fu','ติดตามขาดนัด'],['smiv','SMIV'],['reg','ทะเบียนผู้ป่วย'],['rep','รายงาน / PDF'],['admin','ตั้งค่า']];
+const VIEWS=[['plan','สรุป / เตือนล่วงหน้า'],['dash','Dashboard'],['today','บันทึกนัด'],['fu','ติดตามขาดนัด'],['smiv','SMIV'],['reg','ทะเบียนผู้ป่วย'],['rep','รายงาน / PDF'],['admin','ตั้งค่า']];
 function renderTabs(){
-  const n=fuList().length,ns=smivData().rows.filter(x=>x.alert).length;
+  const n=fuList().length,nOd=D.appts.filter(a=>a.status==='นัด'&&a.date<D.today).length,ns=smivData().rows.filter(x=>x.alert).length;
   $('#tabs').innerHTML=VIEWS.filter(v=>v[0]!=='admin'||D.user.role==='admin').map(([k,l])=>
-    `<button role="tab" aria-selected="${state.view===k}" data-v="${k}">${l}${k==='fu'&&n?`<span class="badge">${n}</span>`:''}${k==='smiv'&&ns?`<span class="badge">${ns}</span>`:''}</button>`).join('');
+    `<button role="tab" aria-selected="${state.view===k}" data-v="${k}">${l}${k==='plan'&&nOd?`<span class="badge">${nOd}</span>`:''}${k==='fu'&&n?`<span class="badge">${n}</span>`:''}${k==='smiv'&&ns?`<span class="badge">${ns}</span>`:''}</button>`).join('');
   $('#tabs').querySelectorAll('button').forEach(b=>b.onclick=()=>{state.view=b.dataset.v;render()});
 }
-function render(){renderTabs();({dash:vDash,today:vToday,fu:vFu,smiv:vSmiv,reg:vReg,rep:vRep,admin:vAdmin})[state.view]();}
+function render(){renderTabs();({plan:vPlan,dash:vDash,today:vToday,fu:vFu,smiv:vSmiv,reg:vReg,rep:vRep,admin:vAdmin})[state.view]();backupBanner();}
+
+/* ================= สรุป / เตือนล่วงหน้า (หน้าแรก) ================= */
+function vPlan(){
+  const t=D.today,hasMine=D.patients.some(myPt),mine=hasMine&&state.mine;
+  const ok=hn=>!mine||myPt(P(hn));
+  const live=['นัด','มา','ขาด'];
+  const end=addDays(t,7);
+  const ap=D.appts.filter(a=>live.includes(a.status)&&a.date>=t&&a.date<=end&&ok(a.hn));
+  const days=[];for(let i=0;i<=7;i++){const d=addDays(t,i);const x=ap.filter(a=>a.date===d);if(x.length||i===0)days.push({d,x})}
+  const cnt=(x,f)=>new Set(x.filter(f).map(a=>a.hn)).size;
+  const today=days[0].x;
+  const tDone=cnt(today,a=>a.status!=='นัด'),tAll=cnt(today,()=>true);
+  const od=D.appts.filter(a=>a.status==='นัด'&&a.date<t&&ok(a.hn)).sort((a,b)=>a.date<b.date?-1:1);
+  const fuN=fuList().filter(a=>ok(a.hn)).length;
+  const ld=lastDone(),pend=pendingSet();
+  const noAp=D.patients.filter(p=>!CLOSED.includes(p.status)&&ok(p.hn)&&pStatus(p,ld,pend)==='ไม่มีนัด').sort((a,b)=>(a.name||'').localeCompare(b.name||'','th'));
+  const chips=today.length?CHK.concat(['home']).map(k=>{const n=cnt(today,a=>a.ch===k);return n?`<span class="pill wait">${esc(CHS[k])} ${n}</span>`:''}).join(''):'';
+  const dl=d=>{const i=diffDays(t,d);return (i===0?'วันนี้':i===1?'พรุ่งนี้':'วัน'+TD[dow(d)])+' · '+thDate(d)};
+  $('#main').innerHTML=`
+  <div class="bar"><h2>สรุป / เตือนล่วงหน้า</h2><span class="muted">${esc(thDateFull(t))}</span><div class="spacer"></div>
+    ${hasMine?`<div class="seg" role="group" aria-label="แสดงผู้ป่วย"><input type="radio" name="pmine" id="pm1" ${state.mine?'checked':''}><label for="pm1">ผู้ป่วยของฉัน</label><input type="radio" name="pmine" id="pm0" ${state.mine?'':'checked'}><label for="pm0">ทั้งหมด</label></div>`:''}</div>
+  <div class="kpis">
+    <div class="kpi"><span class="l">นัดวันนี้</span><span class="v">${tAll}</span><span class="s">บันทึกแล้ว ${tDone} · รอบันทึก ${tAll-tDone} ราย</span></div>
+    <div class="kpi ${od.length?'bad':'ok'}"><span class="l">เลยนัด ยังไม่บันทึกผล</span><span class="v">${od.length}</span><span class="s">ระบบจะนับเป็นขาดนัดเมื่อเลย ${S.grace} วัน</span></div>
+    <div class="kpi ${fuN?'warn':'ok'}"><span class="l">ขาดนัด รอติดตาม</span><span class="v">${fuN}</span><span class="s">ยังไม่มีนัดใหม่</span></div>
+    <div class="kpi ${noAp.length?'warn':'ok'}"><span class="l">ไม่มีนัดค้างอยู่</span><span class="v">${noAp.length}</span><span class="s">ผู้ป่วยที่ยังรักษาอยู่แต่ไม่มีนัดล่วงหน้า</span></div>
+  </div>
+  <section class="panel"><h3>นัดล่วงหน้า 7 วัน (นับรายคน)</h3>${chips?`<p class="sub">วันนี้แยกช่องทาง</p><div class="counts" style="margin-bottom:10px">${chips}</div>`:''}
+    <div class="tw"><table><thead><tr><th>วัน</th>${PTYPES.map(x=>`<th class="num">${esc(x)}</th>`).join('')}<th class="num">รวม</th></tr></thead><tbody>
+    ${days.map(({d,x})=>`<tr><td><b>${esc(dl(d))}</b>${isTeleDay(d)?'':` <span class="muted" style="font-size:12px">${S.holidays.includes(d)?'วันหยุด':'ไม่ใช่วัน Tele'}</span>`}</td>${PTYPES.map(pt=>`<td class="num">${cnt(x,a=>ptype(P(a.hn))===pt)||'<span class="muted">–</span>'}</td>`).join('')}<td class="num"><b>${cnt(x,()=>true)||'–'}</b></td></tr>`).join('')}
+    </tbody></table></div></section>
+  <section class="panel"><h3>เลยนัด ยังไม่บันทึกผล (${od.length} ราย)</h3><p class="sub">กดบันทึกผลให้ครบก่อนครบ ${S.grace} วัน ไม่เช่นนั้นระบบจะเปลี่ยนเป็นขาดนัดเอง</p>
+    <div class="tw"><table><thead><tr><th>ผู้ป่วย</th><th>HN</th><th>ประเภท</th><th>วันนัด</th><th class="num">เลยมา (วัน)</th><th class="num">เหลือ (วัน)</th><th></th></tr></thead><tbody>
+    ${od.slice(0,40).map(a=>{const p=P(a.hn),d=diffDays(a.date,t),left=S.grace-graceElapsed(a.date);return `<tr><td><button type="button" class="pv" data-pv="${esc(p.hn)}">${esc(p.name)}</button></td><td class="mono">${esc(p.hn)}</td><td>${ptHtml(p)}</td><td>${thDate(a.date)}</td><td class="num">${d}</td><td class="num" style="font-weight:600;color:${left<=2?'var(--bad)':'var(--warn)'}">${left}</td><td><button class="btn sm primary" data-od="${esc(a.aid)}">บันทึกผล</button></td></tr>`}).join('')||'<tr><td colspan="7" class="muted">ไม่มี</td></tr>'}
+    </tbody></table></div>${od.length>40?`<p class="muted">แสดง 40 รายแรก (เรียงตามเลยนัดนานที่สุด)</p>`:''}</section>
+  <section class="panel"><h3>ผู้ป่วยที่ไม่มีนัดค้างอยู่ (${noAp.length} ราย)</h3><p class="sub">ยังไม่ได้ปิดเคส แต่ไม่มีนัดล่วงหน้า — สร้างนัดหรือปิดเคสเพื่อไม่ให้หลุดระบบ</p>
+    <div class="tw"><table><thead><tr><th>ผู้ป่วย</th><th>HN</th><th>ประเภท</th><th>พยาบาล</th><th>มารับบริการล่าสุด</th><th></th></tr></thead><tbody>
+    ${noAp.slice(0,40).map(p=>{const l=ld[p.hn];return `<tr><td><button type="button" class="pv" data-pv="${esc(p.hn)}">${esc(p.name)}</button></td><td class="mono">${esc(p.hn)}</td><td>${ptHtml(p)}</td><td>${esc(nurseName(p.nurse))||'–'}</td><td>${l?thDate(l.date):'<span class="muted">ไม่เคยมา</span>'}</td><td><button class="btn sm primary" data-na="${esc(p.hn)}">สร้างนัด</button></td></tr>`}).join('')||'<tr><td colspan="6" class="muted">ไม่มี</td></tr>'}
+    </tbody></table></div>${noAp.length>40?`<p class="muted">แสดง 40 รายแรก</p>`:''}</section>`;
+  if($('#pm1')){$('#pm1').onchange=()=>{state.mine=true;vPlan()};$('#pm0').onchange=()=>{state.mine=false;vPlan()}}
+  document.querySelectorAll('[data-od]').forEach(b=>b.onclick=()=>{const a=D.appts.find(x=>x.aid===b.dataset.od);if(a)openVisit(a)});
+  document.querySelectorAll('[data-na]').forEach(b=>b.onclick=()=>apptModal(b.dataset.na,()=>{renderTabs();vPlan()}));
+}
 
 /* ================= Dashboard ================= */
 function fyOptions(sel){const cur=fyOf(D.today);const ys=new Set([cur,cur-1]);D.appts.forEach(a=>{if(a.fy)ys.add(+a.fy)});return [...ys].filter(y=>y>=cur-3&&y<=cur+1).sort((a,b)=>b-a).map(y=>`<option value="${y}" ${y===sel?'selected':''}>ปีงบ ${y}</option>`).join('')}
@@ -498,7 +559,7 @@ function chartMonthly(data,sel){
 }
 
 /* ================= บันทึกนัด ================= */
-function stepTele(s,dir){let x=addDays(s,dir);for(let i=0;i<8&&!S.teleDays.includes(dow(x));i++)x=addDays(x,dir);return x}
+function stepTele(s,dir){let x=addDays(s,dir);for(let i=0;i<21&&!isTeleDay(x);i++)x=addDays(x,dir);return x}
 function vToday(){
   const day=state.day,q=state.q.trim();
   let list=D.appts.filter(a=>a.date===day&&['นัด','มา','ขาด'].includes(a.status));
@@ -512,7 +573,7 @@ function vToday(){
     <div class="daybar"><button class="btn sm" id="dPrev">‹ ก่อนหน้า</button><input type="date" id="dPick" value="${day}" style="width:auto"><span class="date">${thDateFull(day).replace('วัน','')}</span><button class="btn sm" id="dNext">ถัดไป ›</button><button class="btn sm ghost" id="dToday">วันนี้</button></div></div>
   <div class="bar"><div class="counts"><span class="pill wait">นัด ${c.all}</span><span class="pill ok">มา ${c.o}</span><span class="pill bad">ขาด ${c.x}</span><span class="pill warn">รอบันทึก ${c.w}</span></div>
     <div class="spacer"></div>${hasMine?`<div class="seg" role="group" aria-label="แสดงผู้ป่วย"><input type="radio" name="mine" id="mine1" ${state.mine?'checked':''}><label for="mine1">ผู้ป่วยของฉัน</label><input type="radio" name="mine" id="mine0" ${state.mine?'':'checked'}><label for="mine0">ทั้งหมด</label></div>`:''}<input type="text" id="q" placeholder="ค้นหา HN / ชื่อ / รพ.สต." value="${esc(q)}" style="width:min(240px,100%)"><button class="btn primary sm" id="addWalk">+ ผู้ป่วยนอกนัด</button><button class="btn sm" id="addWl">+ บันทึกงานอื่น (Ward/ER/โทร)</button></div>
-  ${S.teleDays.includes(dow(day))?'':`<div class="note">วันนี้ไม่ใช่วัน Telemed (${S.teleDays.map(d=>TD[d]).join(' / ')})</div>`}
+  ${isTeleDay(day)?'':`<div class="note">${S.holidays.includes(day)?'วันนี้เป็นวันหยุดพิเศษ · ':''}วันนี้ไม่ใช่วัน Telemed (${S.teleDays.map(d=>TD[d]).join(' / ')})</div>`}
   <div class="note">กด <b>มา</b> = บันทึกค่าปกติ (Remed · ยาเดิม · ค่าส่งตามสิทธิ์) และออกนัด +${S.cycle} วันตรงวัน Telemed · <b>ขาด</b> = นัดใหม่ +${S.retry} วัน · <b>รายละเอียด</b> = บันทึก 2Q/9Q/8Q, ปรับยา และคัดลอกข้อความลง HosXP · ค่าส่งยาเลือกเฉพาะช่องทาง Telemed · นัดที่ไม่มีบันทึกเกิน ${S.grace} วัน ระบบจะเปลี่ยนเป็นขาดนัดเอง</div>
   <div class="rows">${list.length?list.map(rowHtml).join(''):'<div class="panel muted">ไม่มีนัดในวันนี้</div>'}</div>
   ${wlDayHtml(day)}`;
@@ -844,7 +905,7 @@ function vSmiv(){
   document.querySelectorAll('[data-shs]').forEach(b=>b.onclick=()=>smivHistory(b.dataset.shs));
   document.querySelectorAll('[data-sap]').forEach(b=>b.onclick=()=>apptModal(b.dataset.sap,()=>vSmiv()));
   document.querySelectorAll('[data-smk]').forEach(b=>b.onclick=async()=>{b.disabled=true;
-    try{const full=await api('getPatientFull',b.dataset.smk);delete full.cid;full.clinic='SMIV';full.smivType=full.smivType||'ผู้ป่วยจิตเวชเดิม';const r=await api('savePatient',full,'');
+    try{const full=await api('getPatientFull',b.dataset.smk);full.clinic='SMIV';full.smivType=full.smivType||'ผู้ป่วยจิตเวชเดิม';const r=await api('savePatient',full,'');
       const i=D.patients.findIndex(x=>x.hn===r.patient.hn);if(i>=0)D.patients[i]=r.patient;index();toast('จัดเข้ากลุ่ม SMIV แล้ว');renderTabs();vSmiv()}catch(e){b.disabled=false;fail(e)}});
 }
 /* ประวัติการบันทึกรายคน (ทุกประเภทผู้ป่วย) */
@@ -974,7 +1035,6 @@ function openPatientForm(p,walkin,preset){
     ${e?`<button type="button" class="btn sm ghost" id="nChHn" style="justify-self:start">${/^T/.test(p.hn)?'ใส่ HN จริง (ตอนนี้เป็น HN ชั่วคราว)':'เปลี่ยน HN'}</button>`:`<label class="chip ck"><input type="checkbox" id="nNoHn"> ยังไม่มี HN (ใช้ HN ชั่วคราว)</label>`}</label>
   <label class="fl"><span>ชื่อ-สกุล</span><input type="text" id="nName" value="${esc(p.name)}"></label>
   <label class="fl"><span>วันเกิด</span><input type="date" id="nDob" value="${esc(p.dob)}"></label>
-  <label class="fl"><span>เลขบัตรประชาชน</span><input type="text" id="nCid" value="${esc(p.cid)}" placeholder="13 หลัก"></label>
   <label class="fl"><span>โทรศัพท์</span><input type="text" id="nTel" value="${esc(p.phone)}"></label>
   <label class="fl"><span>ผู้ดูแล / เบอร์ติดต่ออื่น</span><input type="text" id="nCg" value="${esc(p.caregiver)}"></label></div>
   <div class="fl"><span>ประเภทผู้ป่วย</span>${seg('npt',PTYPES,ptype(p))}</div>
@@ -1004,12 +1064,11 @@ function openPatientForm(p,walkin,preset){
     $('#mCancel').onclick=closeM;$('#mSave').onclick=async()=>{const nh=$('#cH').value.trim();try{await api('changeHn',p.hn,nh);closeM();toast('เปลี่ยน HN แล้ว — กำลังโหลดข้อมูลใหม่');boot()}catch(err){fail(err)}}};
   $('#mSave').onclick=async()=>{
     const gk=grp.find(x=>x[1]===rv('ng'))[0];
-    const o={hn:$('#nHn').value.trim(),name:$('#nName').value.trim(),dob:$('#nDob').value,cid:$('#nCid').value.trim(),phone:$('#nTel').value.trim(),caregiver:$('#nCg').value.trim(),
+    const o={hn:$('#nHn').value.trim(),name:$('#nName').value.trim(),dob:$('#nDob').value,phone:$('#nTel').value.trim(),caregiver:$('#nCg').value.trim(),
       g:gk,icd:$('#nIcd').value.trim().toUpperCase(),dx:$('#nDx').value.trim(),pcu:$('#nPcu').value,right:$('#nRt').value,allergy:$('#nAl').value,status:$('#nSt').value,
       addr:$('#nAd').value,shipAddr:$('#nSa').value,meds:$('#nMed').value,remark:$('#nRm').value,clinic:rv('npt'),nurse:$('#nNu').value,sex:$('#nSex').value,smivType:rv('npt')==='SMIV'?$('#nSt2').value:(p.smivType||''),smivSince:rv('npt')==='SMIV'?$('#nSs').value:(p.smivSince||'')};
     if($('#nNoHn')&&$('#nNoHn').checked){o.hn='';o.tempHn=true}
     if(!e)o._new=true;
-    if(e&&/x/.test(o.cid))delete o.cid;
     const fd=e?'':($('#nD').value||'');
     $('#mSave').disabled=true;
     try{const r=await api('savePatient',o,fd);const i=D.patients.findIndex(x=>x.hn===r.patient.hn);if(i>=0)D.patients[i]=r.patient;else D.patients.push(r.patient);index();if(r.appt)upsertAppt(r.appt);(r.cancelled||[]).forEach(id=>{const a=D.appts.find(x=>x.aid===id);if(a)a.status='ยกเลิก'});
@@ -1132,7 +1191,7 @@ function vRep(){
 
 /* ดาวน์โหลดรายงานเป็น Excel (.xlsx) — สร้างในเบราว์เซอร์ด้วย SheetJS (โหลดเมื่อกดครั้งแรก) */
 function loadXlsxLib(){return window.XLSX?Promise.resolve():new Promise((ok,ko)=>{const sc=document.createElement('script');
-  sc.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';sc.onload=ok;sc.onerror=()=>ko(new Error('โหลดตัวสร้าง Excel ไม่ได้ ตรวจการเชื่อมต่ออินเทอร์เน็ต'));document.head.appendChild(sc)})}
+  sc.src='https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';sc.integrity='sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw';sc.crossOrigin='anonymous';sc.onload=ok;sc.onerror=()=>ko(new Error('โหลดตัวสร้าง Excel ไม่ได้ ตรวจการเชื่อมต่ออินเทอร์เน็ต'));document.head.appendChild(sc)})}
 async function exportXlsx(R){
   const b=$('#bXlsx');b.disabled=true;
   try{
@@ -1157,6 +1216,23 @@ async function exportXlsx(R){
   }catch(e){fail(e)}finally{b.disabled=false}
 }
 
+/* ================= สำรองข้อมูลลงเครื่อง (admin) ================= */
+function backupBanner(){
+  if(!D.user||D.user.role!=='admin'||!D.backup||!D.backup.due||!$('#main'))return;
+  const b=D.backup,el=document.createElement('div');el.className='note noprint';el.style.cssText='display:flex;gap:12px;align-items:center;flex-wrap:wrap';
+  el.innerHTML=`<span>⚠ ${b.monday?'เช้าวันจันทร์ — ถึงเวลาสำรองข้อมูลประจำสัปดาห์':b.last?`ยังไม่ได้สำรองข้อมูลมา ${b.days} วัน`:'ยังไม่เคยสำรองข้อมูล'}${b.last?` (ล่าสุด ${esc(thDate(b.last))})`:''} — กดสำรองลงเครื่อง PC (ไม่เก็บใน Drive)</span><span class="spacer"></span><button class="btn sm primary" type="button">ดาวน์โหลดไฟล์สำรอง</button>`;
+  el.querySelector('button').onclick=downloadBackup;$('#main').prepend(el);
+}
+async function downloadBackup(ev){
+  const b=ev&&ev.currentTarget;if(b)b.disabled=true;
+  try{loading(true,'กำลังสร้างไฟล์สำรอง…');const x=await api('exportBackup');
+    const bin=atob(x.b64),u8=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);
+    const url=URL.createObjectURL(new Blob([u8],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
+    const a=document.createElement('a');a.href=url;a.download=x.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+    D.backup={last:D.today,days:0,due:false};toast('ดาวน์โหลดไฟล์สำรองแล้ว — เก็บไว้ในเครื่องที่ปลอดภัย');render();
+  }catch(e){if(b)b.disabled=false;fail(e)}finally{loading(false)}
+}
+
 /* ================= Admin ================= */
 async function vAdmin(){
   const s=D.settings;
@@ -1170,14 +1246,21 @@ async function vAdmin(){
         <label class="fl"><span>นัดซ้ำหลังขาดนัด (วัน)</span><input type="number" id="sRe" value="${S.retry}"></label>
         <label class="fl"><span>เลยวันนัดกี่วัน นับขาดนัดอัตโนมัติ</span><input type="number" id="sGr" value="${S.grace}"></label>
         <label class="fl"><span>ขาดเกินกี่วัน นับขาดการรักษา</span><input type="number" id="sLost" value="${S.lostDays}"></label></div>
+      <label class="fl" style="margin-top:12px"><span>วันหยุดพิเศษ (ค.ศ. ปปปป-ดด-วว คั่นด้วย , — ไม่นับเข้ากำหนดขาดนัด และไม่ใช้เป็นวันนัด)</span><textarea id="sHol" placeholder="เช่น 2026-12-31,2027-01-01">${esc(s.holidays||'')}</textarea><span style="display:flex;gap:8px;align-items:center"><input type="date" id="sHolD" style="width:auto"><button type="button" class="btn sm" id="sHolAdd">+ เพิ่มวันหยุด</button></span></label>
       <label class="fl" style="margin-top:12px"><span>รายชื่อ รพ.สต. (คั่นด้วย , ไม่ต้องใส่ "รพ.สต.")</span><textarea id="sPcu">${esc(s.pcus)}</textarea></label>
       <div class="fgrid" style="margin-top:12px"><label class="fl"><span>ชื่อหน่วยงานในรายงาน</span><input type="text" id="sCl" value="${esc(s.clinic)}"></label><label class="fl"><span>โรงพยาบาล</span><input type="text" id="sHo" value="${esc(s.hospital)}"></label></div>
       <div style="margin-top:12px"><button class="btn primary sm" id="sSave">บันทึกการตั้งค่า</button></div></section>
+    <section class="panel"><h3>สำรองข้อมูลลงเครื่อง</h3><p class="sub">ดาวน์โหลดทั้งฐานข้อมูล (.xlsx) ลงเครื่อง PC — ไม่เก็บสำเนาใน Drive · ควรทำทุกสัปดาห์</p>
+      <p style="margin:0 0 10px">สำรองล่าสุด: <b>${D.backup&&D.backup.last?esc(thDate(D.backup.last))+' ('+D.backup.days+' วันที่แล้ว)':'ยังไม่เคย'}</b></p>
+      <button class="btn primary" id="sBk" type="button">ดาวน์โหลดไฟล์สำรอง</button>
+      <p class="muted" style="font-size:12.5px;margin:10px 0 0">ไฟล์มีข้อมูลผู้ป่วยเต็ม — เก็บในเครื่องที่เข้ารหัสดิสก์ และไม่ส่งต่อทางอีเมล/LINE</p></section>
     <section class="panel"><h3>ผู้ใช้งาน</h3><div id="uBox" class="muted">กำลังโหลด…</div><div style="margin-top:10px"><button class="btn sm" id="addU">+ เพิ่มผู้ใช้</button></div></section>
   </div>`;
   $('#sSave').onclick=async()=>{const td=[...document.querySelectorAll('[data-td]:checked')].map(x=>+x.dataset.td);if(!td.length){toast('เลือกวัน Telemed อย่างน้อย 1 วัน');return}
     try{D.settings=await api('saveSettings',{teleDays:td.join(','),cycle:$('#sCyc').value,retry:$('#sRe').value,grace:$('#sGr').value,lostDays:$('#sLost').value,
-      pcus:$('#sPcu').value.split(',').map(x=>x.trim().replace(/^รพ\.สต\./,'')).filter(Boolean).join(','),clinic:$('#sCl').value,hospital:$('#sHo').value});applySettings();toast('บันทึกการตั้งค่าแล้ว')}catch(e){fail(e)}};
+      pcus:$('#sPcu').value.split(',').map(x=>x.trim().replace(/^รพ\.สต\./,'')).filter(Boolean).join(','),clinic:$('#sCl').value,hospital:$('#sHo').value,holidays:$('#sHol').value});applySettings();toast('บันทึกการตั้งค่าแล้ว')}catch(e){fail(e)}};
+  $('#sHolAdd').onclick=()=>{const v=$('#sHolD').value;if(!okDate(v))return;const t=$('#sHol');const l=t.value.split(/[,\s]+/).filter(Boolean);if(!l.includes(v))l.push(v);t.value=l.sort().join(',')};
+  $('#sBk').onclick=downloadBackup;
   $('#addU').onclick=()=>userForm();
   try{drawUsers(await api('listUsers'))}catch(e){fail(e)}
 }
