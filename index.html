@@ -252,7 +252,7 @@ nav.tabs button{padding:13px 16px;font-size:16px}
 
 <script>
 /* ================= ตั้งค่า ================= */
-const APP_VER='v1.7.3 (12 ธ.ค. 69)';   // หน้าเว็บอย่างเดียว · Code.gs ยังเป็น v1.7.2
+const APP_VER='v1.7.5 (13 ธ.ค. 69)';   // เพิ่มปุ่ม "ไม่นัดแล้ว" · ใช้คู่กับ Code.gs v1.7.5
 /* ⚙️ URL ของ web app (ลงท้าย /exec) จาก Deploy > Manage deployments — ใช้เมื่อวางไฟล์นี้บน GitHub Pages / server ของ IT */
 const API_URL='https://script.google.com/macros/s/AKfycby2_hPbqyssdcwjrE5pC7PXCCU7PO-uny0CsZiRq_1RYRxnwJvui-gBsKwO6fr1LBZlxQ/exec';
 const VIA_GAS=typeof google!=='undefined'&&!!(google.script&&google.script.run);
@@ -288,7 +288,7 @@ const PTYPES=['จิตเวช/สารเสพติด','จิตเว�
 const ptypeOf=c=>{c=String(c||'').trim();return c==='SMIV'?'SMIV':/เด็ก|วัยรุ่น|TEDA|พัฒนาการ/.test(c)?'จิตเวชเด็ก':'จิตเวช/สารเสพติด'};
 const ptype=p=>ptypeOf(p&&p.clinic);
 const FU=['รอติดตาม','โทรแล้ว-ไม่รับสาย','ส่ง รพ.สต./อสม.ติดตาม','ติดต่อไม่ได้','ขอหยุดการรักษา','ย้ายที่อยู่/รักษาที่อื่น','รอติดตาม (ข้อมูลเดิม)'];
-const CLOSED=['จำหน่าย','ย้าย/รักษาที่อื่น','เสียชีวิต'];
+const CLOSED=['จำหน่าย','ย้าย/รักษาที่อื่น','เสียชีวิต','ปฏิเสธการรักษา'];
 /* Workload — ค่าตามไฟล์ Workload เดิม */
 const WL={
   point:['clinicจิตเวช','Telemed','รพ.สต.','Ward','OPD','ER','NCD','ARI','LR','โทรศัพท์','LineOA','เยี่ยมบ้าน','อื่นๆ เช่น ญาติ ชุมชน'],
@@ -313,7 +313,7 @@ const ageOf=dob=>okDate(dob)?Math.floor(diffDays(dob,D.today)/365.25):'';
 
 /* ================= state ================= */
 const D={smiv:[],patients:[],appts:[],wl:[],users:[],settings:{},today:'',user:null,token:null,P:{}};
-const state={mask:true,evT:'all',evM:'all',evP:'all',smivN:'all',smivF:'all',smivT:'all',mine:true,regN:'mine',regC:'all',view:'plan',fy:0,month:'all',ch:'all',day:'',q:'',fuPcu:'all',regQ:'',regF:'all',regLimit:50,rep:{type:'miss',fy:0,month:'all',mask:true,ch:'all',day:'',pcu:'all',staff:'all',pt:'all'}};
+const state={mask:true,evT:'all',evM:'all',evP:'all',smivN:'all',smivF:'all',smivT:'all',mine:true,regN:'mine',regC:'all',view:'plan',fy:0,month:'all',ch:'all',pst:'all',day:'',q:'',fuPcu:'all',regQ:'',regF:'all',regLimit:50,rep:{type:'miss',fy:0,month:'all',mask:true,ch:'all',day:'',pcu:'all',staff:'all',pt:'all'}};
 let S={teleDays:[1,2,4],cycle:90,retry:14,grace:7,lostDays:90,holidays:[]},PCUS=[];
 
 function applySettings(){
@@ -479,23 +479,25 @@ function vPlan(){
     </tbody></table></div>${od.length>40?`<p class="muted">แสดง 40 รายแรก (เรียงตามเลยนัดนานที่สุด)</p>`:''}</section>
   <section class="panel"><h3>ผู้ป่วยที่ไม่มีนัดค้างอยู่ (${noAp.length} ราย)</h3><p class="sub">ยังไม่ได้ปิดเคส แต่ไม่มีนัดล่วงหน้า — สร้างนัดหรือปิดเคสเพื่อไม่ให้หลุดระบบ</p>
     <div class="tw"><table><thead><tr><th>ผู้ป่วย</th><th>HN</th><th>ประเภท</th><th>พยาบาล</th><th>มารับบริการล่าสุด</th><th></th></tr></thead><tbody>
-    ${noAp.slice(0,40).map(p=>{const l=ld[p.hn];return `<tr><td><button type="button" class="pv" data-pv="${esc(p.hn)}">${esc(nmD(p))}</button></td><td class="mono">${esc(p.hn)}</td><td>${ptHtml(p)}</td><td>${esc(nurseName(p.nurse))||'–'}</td><td>${l?thDate(l.date):'<span class="muted">ไม่เคยมา</span>'}</td><td><button class="btn sm primary" data-na="${esc(p.hn)}">สร้างนัด</button></td></tr>`}).join('')||'<tr><td colspan="6" class="muted">ไม่มี</td></tr>'}
+    ${noAp.slice(0,40).map(p=>{const l=ld[p.hn];return `<tr><td><button type="button" class="pv" data-pv="${esc(p.hn)}">${esc(nmD(p))}</button></td><td class="mono">${esc(p.hn)}</td><td>${ptHtml(p)}</td><td>${esc(nurseName(p.nurse))||'–'}</td><td>${l?thDate(l.date):'<span class="muted">ไม่เคยมา</span>'}</td><td><button class="btn sm primary" data-na="${esc(p.hn)}">สร้างนัด</button> <button class="btn sm" data-nn="${esc(p.hn)}">ไม่นัดแล้ว</button></td></tr>`}).join('')||'<tr><td colspan="6" class="muted">ไม่มี</td></tr>'}
     </tbody></table></div>${noAp.length>40?`<p class="muted">แสดง 40 รายแรก</p>`:''}</section>`;
   if($('#pm1')){$('#pm1').onchange=()=>{state.mine=true;vPlan()};$('#pm0').onchange=()=>{state.mine=false;vPlan()}}
   document.querySelectorAll('[data-od]').forEach(b=>b.onclick=()=>{const a=D.appts.find(x=>x.aid===b.dataset.od);if(a)openVisit(a)});
   document.querySelectorAll('[data-na]').forEach(b=>b.onclick=()=>apptModal(b.dataset.na,()=>{renderTabs();vPlan()}));
+  document.querySelectorAll('[data-nn]').forEach(b=>b.onclick=()=>noApptModal(b.dataset.nn,()=>{renderTabs();vPlan()}));
 }
 
 /* ================= Dashboard ================= */
 function fyOptions(sel){const cur=fyOf(D.today);const ys=new Set([cur,cur-1]);D.appts.forEach(a=>{if(a.fy)ys.add(+a.fy)});return [...ys].filter(y=>y>=cur-3&&y<=cur+1).sort((a,b)=>b-a).map(y=>`<option value="${y}" ${y===sel?'selected':''}>ปีงบ ${y}</option>`).join('')}
 function vDash(){
-  const fy=state.fy,m=state.month,ch=state.ch;
-  const inFy=D.appts.filter(a=>done(a)&&+a.fy===fy&&(ch==='all'||a.ch===ch));
+  const fy=state.fy,m=state.month,ch=state.ch,pst=state.pst;
+  const pf=pst==='all'?(()=>true):pst==='active'?(p=>!CLOSED.includes(p.status)):(p=>p.status===pst);   // กรองตามสถานะผู้ป่วย (v1.7.5)
+  const inFy=D.appts.filter(a=>done(a)&&+a.fy===fy&&(ch==='all'||a.ch===ch)&&pf(P(a.hn)));
   const sel=m==='all'?inFy:inFy.filter(a=>+a.fym===+m);
   const att=sel.filter(a=>a.status==='มา').length,mis=sel.length-att;
   const ld=lastDone(),pend=pendingSet();
-  const st={};D.patients.forEach(p=>{const s=pStatus(p,ld,pend);st[s]=(st[s]||0)+1});
-  const active=D.patients.filter(p=>!CLOSED.includes(p.status)).length;
+  const st={};D.patients.filter(pf).forEach(p=>{const s=pStatus(p,ld,pend);st[s]=(st[s]||0)+1});
+  const active=pst==='all'?D.patients.filter(p=>!CLOSED.includes(p.status)).length:D.patients.filter(pf).length;
   const tele=sel.filter(a=>isTele(a.ch)&&a.status==='มา').length;
   const pts=new Set(sel.filter(a=>a.status==='มา').map(a=>a.hn)).size;
   const monthly=FYM.map((_,i)=>{const x=inFy.filter(a=>+a.fym===i);const o=x.filter(a=>a.status==='มา').length;return{o,x:x.length-o}});
@@ -509,9 +511,10 @@ function vDash(){
   <div class="bar"><h2>Dashboard</h2><span class="muted">${period}</span><div class="spacer"></div>
     <select id="fFy" aria-label="ปีงบประมาณ">${fyOptions(fy)}</select>
     <select id="fM" aria-label="เดือน"><option value="all">ทั้งปีงบ</option>${FYMF.map((x,i)=>`<option value="${i}">${x}</option>`).join('')}</select>
-    <select id="fCh" aria-label="ช่องทาง"><option value="all">ทุกช่องทาง</option>${CHK.map(k=>`<option value="${k}">${CHS[k]}</option>`).join('')}</select></div>
+    <select id="fCh" aria-label="ช่องทาง"><option value="all">ทุกช่องทาง</option>${CHK.map(k=>`<option value="${k}">${CHS[k]}</option>`).join('')}</select>
+    <select id="fPs" aria-label="สถานะผู้ป่วย"><option value="all">ผู้ป่วยทุกสถานะ</option><option value="active">เฉพาะที่ยังรักษาอยู่</option>${CLOSED.map(c=>`<option value="${c}">${c}</option>`).join('')}</select></div>
   <div class="kpis">
-    <div class="kpi"><span class="l">ผู้ป่วยในทะเบียน</span><span class="v">${active}</span><span class="s">รักษาต่อเนื่อง ${st['รักษาต่อเนื่อง']||0} · ไม่มีนัด ${st['ไม่มีนัด']||0}</span></div>
+    <div class="kpi"><span class="l">${pst==="all"||pst==="active"?"ผู้ป่วยในทะเบียน":"ผู้ป่วย: "+pst}</span><span class="v">${active}</span><span class="s">รักษาต่อเนื่อง ${st['รักษาต่อเนื่อง']||0} · ไม่มีนัด ${st['ไม่มีนัด']||0}</span></div>
     <div class="kpi"><span class="l">นัดที่ถึงกำหนด</span><span class="v">${sel.length.toLocaleString()}</span><span class="s">ผู้ป่วย ${pts} รายมารับบริการ</span></div>
     <div class="kpi ok"><span class="l">มาตามนัด</span><span class="v">${pct(att,sel.length)}%</span><span class="s">${att.toLocaleString()} ครั้ง</span></div>
     <div class="kpi bad"><span class="l">ขาดนัด</span><span class="v">${mis.toLocaleString()}</span><span class="s">${pct(mis,sel.length)}% ของนัด</span></div>
@@ -533,10 +536,11 @@ function vDash(){
       ${fl.slice(0,12).map(a=>{const p=P(a.hn),d=diffDays(a.date,D.today);return`<tr><td>${esc(maskName(p.name))}</td><td class="mono">${maskHN(p.hn)}</td><td><span class="chip ${p.g}">${GRP[p.g]||''}</span></td><td>${esc((p.pcu||'').replace('รพ.สต.',''))}</td><td class="num" style="color:${d>90?'var(--bad)':d>30?'var(--warn)':'var(--ink)'};font-weight:600">${d}</td></tr>`}).join('')||'<tr><td colspan="5" class="muted">ไม่มี</td></tr>'}
       </tbody></table></div></section>
   </div>`;
-  $('#fM').value=m;$('#fCh').value=ch;
+  $('#fM').value=m;$('#fCh').value=ch;$('#fPs').value=pst;
   $('#fFy').onchange=e=>{state.fy=+e.target.value;vDash()};
   $('#fM').onchange=e=>{state.month=e.target.value;vDash()};
   $('#fCh').onchange=e=>{state.ch=e.target.value;vDash()};
+  $('#fPs').onchange=e=>{state.pst=e.target.value;vDash()};
 }
 function cbar(label,n,max){return `<div class="hbar"><span>${esc(label)}</span><div class="track"><div class="fill" style="width:${max?Math.round(n*100/max):0}%;background:var(--accent)"></div></div><span class="val">${n.toLocaleString()}</span></div>`}
 function wlDashHtml(){
@@ -990,6 +994,26 @@ function apptModal(hn,after){
   <div class="mfoot"><button class="btn ghost" id="mCancel">ยกเลิก</button><button class="btn primary" id="mSave">บันทึกนัด</button></div>`);
   $('#mCancel').onclick=closeM;$('#mSave').onclick=async()=>{const d=$('#apD').value;const ch=chKey(rv('apc'));
     try{const r=await api('newAppointment',{hn,date:d,ch});upsertAppt(r.appt);closeM();toast('สร้างนัด '+thDate(d)+' แล้ว');renderTabs();after&&after()}catch(e){fail(e)}};
+}
+
+/* ไม่นัดแล้ว (v1.7.5) — ปิดเคสจากรายการ "ไม่มีนัดค้างอยู่": เลือกเหตุผล + หมายเหตุ (ถ้ามี) */
+function noApptModal(hn,after){
+  const p=P(hn);
+  modal(`<h3>ไม่นัดแล้ว — ${esc(nmD(p))}</h3>
+  <div class="fgrid"><div class="fl"><span>เหตุผล</span>${seg('nar',CLOSED,'')}</div>
+  <label class="fl"><span>หมายเหตุ (ถ้ามี)</span><input type="text" id="naNote" maxlength="200" placeholder="เช่น ย้ายไปรักษา รพ.แพร่ / ญาติแจ้ง"></label></div>
+  <p class="muted" style="font-size:12.5px;margin:0">ระบบจะปิดเคสในทะเบียน และยกเลิกนัดที่ค้างอยู่ (ถ้ามี) — แก้กลับได้ที่หน้าทะเบียน</p>
+  <div class="mfoot"><button class="btn ghost" id="mCancel">ยกเลิก</button><button class="btn primary" id="mSave">ยืนยันไม่นัดแล้ว</button></div>`);
+  $('#mCancel').onclick=closeM;
+  $('#mSave').onclick=async()=>{const why=rv('nar');if(!why){toast('กรุณาเลือกเหตุผล');return}
+    const note=$('#naNote').value.trim();
+    const add='ไม่นัดแล้ว '+thDate(D.today)+' ('+why+')'+(note?' — '+note:'');
+    const remark=((p.remark?p.remark+' · ':'')+add).slice(-480);
+    const btn=$('#mSave');btn.disabled=true;
+    try{const r=await api('savePatient',{hn,name:p.name,nurse:p.nurse||'',status:why,remark});
+      const i=D.patients.findIndex(x=>x.hn===r.patient.hn);if(i>=0)D.patients[i]=r.patient;index();
+      (r.cancelled||[]).forEach(id=>{const a=D.appts.find(x=>x.aid===id);if(a)a.status='ยกเลิก'});
+      closeM();toast('ปิดเคสแล้ว');after&&after()}catch(e){btn.disabled=false;fail(e)}};
 }
 
 /* ================= ทะเบียน ================= */
