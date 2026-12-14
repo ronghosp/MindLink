@@ -4,16 +4,16 @@
 <base target="_top">
 <meta charset="utf-8">
 <title>MindLink ร้องกวาง</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=Sarabun:wght@400;600;700&family=IBM+Plex+Mono:wght@500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500&display=swap">
 <style>
 
-/* Layout: app shell — top bar + tab rail, content in a 1180px column; reports render as A4 sheets */
+/* Layout: app shell — top bar + เมนูด้านซ้าย (มือถือ: ปุ่ม ☰), content in a 1180px column; reports render as A4 sheets · v1.8.0 ฟอนต์ Sarabun ทั้งหน้าจอ */
 :root{
   --bg:#f3f6fa; --surface:#ffffff; --surface-2:#eef3f9; --ink:#132338; --muted:#5a6a80; --line:#dbe3ee;
   --accent:#1c5ea8; --accent-ink:#ffffff; --accent-soft:#e2ecf8;
   --ok:#1e8757; --ok-soft:#e1f3ea; --warn:#b8770f; --warn-soft:#fbf0dc; --bad:#c03a33; --bad-soft:#fbe4e2;
   --paper:#ffffff; --paper-ink:#111;
-  --f-ui:"IBM Plex Sans Thai",system-ui,sans-serif; --f-doc:"Sarabun","TH Sarabun New",serif; --f-mono:"IBM Plex Mono",ui-monospace,monospace;
+  --f-ui:"Sarabun","TH Sarabun New",system-ui,sans-serif; --f-doc:"Sarabun","TH Sarabun New",serif; --f-mono:"IBM Plex Mono","Sarabun",ui-monospace,monospace;
   --r:10px;
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
@@ -61,7 +61,7 @@ textarea{min-height:64px;resize:vertical}
 
 /* Shell */
 header.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:var(--surface);border-bottom:1px solid var(--line)}
-.top-in{max-width:1180px;margin:0 auto;padding:10px 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.top-in{max-width:none;margin:0 auto;padding:10px 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
 .top-in .brand h1{font-size:16px}
 .top-in .brand p{font-size:12px}
 .top-in .logo{width:34px;height:34px;font-size:15px;border-radius:10px}
@@ -69,11 +69,24 @@ header.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;backgroun
 .who{font-size:13px;display:flex;gap:8px;align-items:center}
 .role{font-size:11px;letter-spacing:.06em;text-transform:uppercase;padding:2px 8px;border-radius:99px;background:var(--accent-soft);color:var(--accent);font-weight:600}
 .sample{font-size:11px;padding:2px 8px;border-radius:99px;background:var(--warn-soft);color:var(--warn);font-weight:600}
-nav.tabs{max-width:1180px;margin:0 auto;padding:0 16px;display:flex;gap:2px;overflow-x:auto}
-nav.tabs button{border:0;background:none;padding:10px 14px;border-bottom:2px solid transparent;cursor:pointer;color:var(--muted);font-weight:500;white-space:nowrap}
-nav.tabs button[aria-selected=true]{color:var(--accent);border-color:var(--accent)}
-nav.tabs .badge{display:inline-block;min-width:20px;padding:0 6px;border-radius:99px;background:var(--bad);color:#fff;font-size:11px;margin-left:4px;text-align:center}
-main{max-width:1180px;margin:0 auto;padding-block:20px 60px;padding-inline:16px;display:grid;gap:18px}
+/* v1.8.0: เมนูด้านซ้าย (ชื่อและลำดับเมนูเหมือนเดิม) · จอแคบกว่า 900px ซ่อนเมนู กดปุ่ม ☰ เพื่อเปิด */
+.shell{display:grid;grid-template-columns:230px minmax(0,1fr);align-items:start}
+nav.side{position:sticky;top:var(--hdr,64px);height:calc(100vh - var(--hdr,64px));overflow-y:auto;background:var(--surface);border-right:1px solid var(--line);padding:14px 10px;display:flex;flex-direction:column;gap:4px}
+nav.side button{border:0;background:none;text-align:left;padding:12px 14px;border-radius:8px;border-left:4px solid transparent;cursor:pointer;color:var(--ink);font-weight:500;display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%}
+nav.side button:hover{background:var(--surface-2)}
+nav.side button[aria-selected=true]{background:var(--accent-soft);color:var(--accent);border-left-color:var(--accent);font-weight:700}
+nav.side .badge{display:inline-block;min-width:24px;padding:0 7px;border-radius:99px;background:var(--bad);color:#fff;font-size:13px;text-align:center;flex:none}
+.menu-btn{display:none;font-size:22px;line-height:1;padding:8px 12px!important;min-width:44px}
+.scrim{display:none}
+main{max-width:1180px;width:100%;margin:0 auto;padding-block:20px 60px;padding-inline:20px;display:grid;gap:18px;min-width:0}
+@media (max-width:899px){
+  .shell{grid-template-columns:minmax(0,1fr)}
+  .menu-btn{display:inline-flex;align-items:center;justify-content:center}
+  nav.side{position:fixed;top:0;left:0;bottom:0;height:auto;width:min(280px,82vw);z-index:60;transform:translateX(-105%);transition:transform .2s;box-shadow:2px 0 16px rgba(0,0,0,.18);padding-top:calc(14px + env(safe-area-inset-top,0px))}
+  body.menu-open nav.side{transform:none}
+  body.menu-open .scrim{display:block;position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:55}
+  main{padding-inline:14px}
+}
 .bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .bar h2{font-size:20px}
 .bar select,.bar input{width:auto}
@@ -160,7 +173,7 @@ tr:last-child td{border-bottom:0}
 .paper .sign{display:flex;justify-content:flex-end;margin-top:36px}
 .paper .sign div{text-align:center;line-height:2}
 .note{font-size:13px;color:var(--muted);background:var(--accent-soft);border-radius:8px;padding:10px 12px}
-@media print{header.top,.noprint{display:none!important}main{padding:0}.paper-wrap{padding:0;background:none}.paper{box-shadow:none;margin:0}}
+@media print{header.top,.noprint,nav.side,.scrim{display:none!important}.shell{display:block}main{padding:0}.paper-wrap{padding:0;background:none}.paper{box-shadow:none;margin:0}}
 
 .schema td:first-child{font-family:var(--f-mono);font-size:12.5px;white-space:nowrap}
 .checks{display:flex;gap:6px;flex-wrap:wrap}
@@ -203,7 +216,7 @@ input[type=text],input[type=email],input[type=password],input[type=date],input[t
 .chip{font-size:13px}.pill{font-size:14px}
 .row .nm{font-size:17.5px}.row .meta{font-size:14px}
 .kpi .l{font-size:14px}.kpi .s{font-size:13px}
-nav.tabs button{padding:13px 16px;font-size:16px}
+nav.side button{padding:13px 14px;font-size:17px}
 .hint,.note{font-size:14.5px}
 </style>
 </head>
@@ -235,6 +248,7 @@ nav.tabs button{padding:13px 16px;font-size:16px}
 <div id="app" hidden>
   <header class="top">
     <div class="top-in">
+      <button type="button" class="btn sm menu-btn" id="menuBtn" aria-label="เปิดเมนู" aria-controls="tabs" aria-expanded="false">☰</button>
       <div class="brand"><div class="logo">ML</div><div><h1>MindLink ร้องกวาง</h1><p>ติดตามผู้ป่วยจิตเวชและสารเสพติด · Telemed ฐาน รพ.สต.</p></div></div>
       <span class="ver-top" id="verTop"></span>
       <div class="spacer"></div>
@@ -243,16 +257,19 @@ nav.tabs button{padding:13px 16px;font-size:16px}
         <button class="btn sm ghost" id="btnReload" title="โหลดข้อมูลล่าสุด">รีเฟรช</button>
         <button class="btn sm ghost" id="logout">ออกจากระบบ</button></div>
     </div>
-    <nav class="tabs" role="tablist" id="tabs"></nav>
   </header>
-  <main id="main"></main>
+  <div class="shell">
+    <nav class="side" role="tablist" aria-orientation="vertical" aria-label="เมนูหลัก" id="tabs"></nav>
+    <div class="scrim" id="scrim"></div>
+    <main id="main"></main>
+  </div>
 </div>
 <div id="toast" hidden></div>
 <div id="modalRoot"></div>
 
 <script>
 /* ================= ตั้งค่า ================= */
-const APP_VER='v1.7.5 (13 ธ.ค. 69)';   // เพิ่มปุ่ม "ไม่นัดแล้ว" · ใช้คู่กับ Code.gs v1.7.5
+const APP_VER='v1.8.0 (14 ธ.ค. 69)';   // ฟอนต์ Sarabun + เมนูด้านซ้าย · ล็อกปุ่มบันทึกนัด · จำกัดความยาวข้อความ · ใช้คู่กับ Code.gs v1.8.0 (ใช้กับ v1.7.5 ได้)
 /* ⚙️ URL ของ web app (ลงท้าย /exec) จาก Deploy > Manage deployments — ใช้เมื่อวางไฟล์นี้บน GitHub Pages / server ของ IT */
 const API_URL='https://script.google.com/macros/s/AKfycby2_hPbqyssdcwjrE5pC7PXCCU7PO-uny0CsZiRq_1RYRxnwJvui-gBsKwO6fr1LBZlxQ/exec';
 const VIA_GAS=typeof google!=='undefined'&&!!(google.script&&google.script.run);
@@ -439,8 +456,16 @@ function renderTabs(){
   const n=fuList().length,nOd=D.appts.filter(a=>a.status==='นัด'&&a.date<D.today).length,ns=smivData().rows.filter(x=>x.alert).length;
   $('#tabs').innerHTML=VIEWS.filter(v=>v[0]!=='admin'||D.user.role==='admin').map(([k,l])=>
     `<button role="tab" aria-selected="${state.view===k}" data-v="${k}">${l}${k==='plan'&&nOd?`<span class="badge">${nOd}</span>`:''}${k==='fu'&&n?`<span class="badge">${n}</span>`:''}${k==='smiv'&&ns?`<span class="badge">${ns}</span>`:''}</button>`).join('');
-  $('#tabs').querySelectorAll('button').forEach(b=>b.onclick=()=>{state.view=b.dataset.v;render()});
+  $('#tabs').querySelectorAll('button').forEach(b=>b.onclick=()=>{state.view=b.dataset.v;menu(false);render();window.scrollTo(0,0)});
+  setHdr();
 }
+/* v1.8.0: เมนูด้านซ้าย — มือถือเปิด/ปิดด้วยปุ่ม ☰ · ความสูงแถบบนใช้จัดตำแหน่งเมนู */
+function menu(open){document.body.classList.toggle('menu-open',!!open);const b=$('#menuBtn');if(b)b.setAttribute('aria-expanded',open?'true':'false')}
+$('#menuBtn').onclick=()=>menu(!document.body.classList.contains('menu-open'));
+$('#scrim').onclick=()=>menu(false);
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.body.classList.contains('menu-open'))menu(false)});
+function setHdr(){const h=document.querySelector('header.top');if(h&&h.offsetHeight)document.documentElement.style.setProperty('--hdr',h.offsetHeight+'px')}
+window.addEventListener('resize',setHdr);if(window.ResizeObserver)new ResizeObserver(setHdr).observe(document.querySelector('header.top'));
 function render(){renderTabs();({plan:vPlan,dash:vDash,today:vToday,fu:vFu,smiv:vSmiv,reg:vReg,rep:vRep,admin:vAdmin})[state.view]();backupBanner();}
 
 /* ================= สรุป / เตือนล่วงหน้า (หน้าแรก) ================= */
@@ -689,6 +714,7 @@ function rowHtml(a){
 /* ================= modal ================= */
 function seg(name,opts,val){return `<div class="seg">${opts.map((o,i)=>`<input type="radio" name="${name}" id="${name}${i}" value="${esc(o)}" ${o===val?'checked':''}><label for="${name}${i}">${esc(o)}</label>`).join('')}</div>`}
 function modal(html){$('#modalRoot').innerHTML=`<div class="ov" id="ov"><div class="modal" role="dialog" aria-modal="true">${html}</div></div>`;
+  $('#modalRoot').querySelectorAll('textarea:not([maxlength]):not([readonly]),input[type=text]:not([maxlength])').forEach(x=>x.maxLength=2000);   // v1.8.0: ตรงกับเพดานฝั่ง server
   $('#ov').onclick=e=>{if(e.target.id==='ov')closeM()};document.addEventListener('keydown',escClose)}
 function escClose(e){if(e.key==='Escape')closeM()}
 function closeM(){$('#modalRoot').innerHTML='';document.removeEventListener('keydown',escClose)}
@@ -992,8 +1018,10 @@ function smivLogModal(hn,v,type,opt){
 function apptModal(hn,after){
   modal(`<h3>สร้างนัด — ${esc(P(hn).name)}</h3><div class="fgrid"><label class="fl"><span>วันนัด</span><input type="date" id="apD" value="${snap(addDays(D.today,1))}"></label><div class="fl"><span>ช่องทาง</span>${seg('apc',[...CHK,'home'].map(k=>CH[k]),CH.tele)}</div></div>
   <div class="mfoot"><button class="btn ghost" id="mCancel">ยกเลิก</button><button class="btn primary" id="mSave">บันทึกนัด</button></div>`);
-  $('#mCancel').onclick=closeM;$('#mSave').onclick=async()=>{const d=$('#apD').value;const ch=chKey(rv('apc'));
-    try{const r=await api('newAppointment',{hn,date:d,ch});upsertAppt(r.appt);closeM();toast('สร้างนัด '+thDate(d)+' แล้ว');renderTabs();after&&after()}catch(e){fail(e)}};
+  $('#mCancel').onclick=closeM;$('#mSave').onclick=async()=>{const b=$('#mSave');if(b.disabled)return;const d=$('#apD').value;const ch=chKey(rv('apc'));
+    if(!okDate(d)){toast('กรุณาเลือกวันนัด');return}
+    b.disabled=true;b.textContent='กำลังบันทึก…';
+    try{const r=await api('newAppointment',{hn,date:d,ch});upsertAppt(r.appt);closeM();toast('สร้างนัด '+thDate(d)+' แล้ว');renderTabs();after&&after()}catch(e){b.disabled=false;b.textContent='บันทึกนัด';fail(e)}};
 }
 
 /* ไม่นัดแล้ว (v1.7.5) — ปิดเคสจากรายการ "ไม่มีนัดค้างอยู่": เลือกเหตุผล + หมายเหตุ (ถ้ามี) */
@@ -1051,8 +1079,10 @@ function vReg(){
   document.querySelectorAll('[data-ap]').forEach(b=>b.onclick=()=>{const hn=b.dataset.ap;
     modal(`<h3>สร้างนัด — ${esc(P(hn).name)}</h3><div class="fgrid"><label class="fl"><span>วันนัด</span><input type="date" id="apD" value="${snap(addDays(D.today,1))}"></label><div class="fl"><span>ช่องทาง</span>${seg('apc',[...CHK,'home'].map(k=>CH[k]),CH.tele)}</div></div>
     <div class="mfoot"><button class="btn ghost" id="mCancel">ยกเลิก</button><button class="btn primary" id="mSave">บันทึกนัด</button></div>`);
-    $('#mCancel').onclick=closeM;$('#mSave').onclick=async()=>{const d=$('#apD').value;const ch=chKey(rv('apc'));
-      try{const r=await api('newAppointment',{hn,date:d,ch});upsertAppt(r.appt);closeM();toast('สร้างนัด '+thDate(d)+' แล้ว');vReg()}catch(e){fail(e)}}});
+    $('#mCancel').onclick=closeM;$('#mSave').onclick=async()=>{const b=$('#mSave');if(b.disabled)return;const d=$('#apD').value;const ch=chKey(rv('apc'));
+      if(!okDate(d)){toast('กรุณาเลือกวันนัด');return}
+      b.disabled=true;b.textContent='กำลังบันทึก…';
+      try{const r=await api('newAppointment',{hn,date:d,ch});upsertAppt(r.appt);closeM();toast('สร้างนัด '+thDate(d)+' แล้ว');vReg()}catch(e){b.disabled=false;b.textContent='บันทึกนัด';fail(e)}}});
 }
 function openPatientForm(p,walkin,preset){
   const e=!!p&&!preset;p=p||{right:'UC',status:'รักษาต่อเนื่อง'};
